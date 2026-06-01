@@ -1,0 +1,62 @@
+# SkillOpt Configuration for Copilot Studio Agent Creation Skill
+# Uses real OpenAI API calls for trajectory collection, scoring, and optimization
+
+llm:
+  target_model: "gpt-4o-mini"
+  optimizer_model: "gpt-4o-mini"
+  scorer_model: "gpt-4o-mini"
+
+optimizer:
+  epochs: 2
+  batch_size: 2
+  textual_learning_rate: 3  # max edits (add/delete/replace) per optimization step
+  slow_update: true          # accumulate edits across batch before applying
+  meta_skill_update: false   # whether to also optimize the optimizer's own prompt
+
+validation:
+  gate_metric: "task_completion_score"
+  gate_threshold: 0.0        # minimum improvement to accept edits (0 = any improvement)
+  validation_split: 0.3      # fraction of tasks held out for validation
+  min_validation_score: 0.5  # absolute minimum score to pass gating
+
+scoring:
+  dimensions:
+    - name: "completeness"
+      weight: 0.3
+      description: "Does the skill cover all steps needed?"
+    - name: "clarity"
+      weight: 0.25
+      description: "Are instructions clear and unambiguous?"
+    - name: "error_handling"
+      weight: 0.2
+      description: "Does the skill address common failure modes?"
+    - name: "best_practices"
+      weight: 0.15
+      description: "Does the skill follow Copilot Studio best practices?"
+    - name: "generative_ai"
+      weight: 0.1
+      description: "Does the skill leverage generative AI features?"
+
+training_tasks:
+  - id: "t1"
+    name: "Create a customer support agent"
+    description: "Build an agent that handles product inquiries, returns, and complaints"
+    difficulty: "medium"
+  - id: "t2"
+    name: "Create an IT helpdesk agent"
+    description: "Build an agent that troubleshoots common IT issues and escalates complex ones"
+    difficulty: "medium"
+  - id: "t3"
+    name: "Create an HR FAQ agent"
+    description: "Build an agent that answers employee questions about policies, benefits, and PTO"
+    difficulty: "easy"
+
+validation_tasks:
+  - id: "v1"
+    name: "Create an onboarding agent"
+    description: "Build an agent that guides new employees through onboarding steps"
+    difficulty: "medium"
+  - id: "v2"
+    name: "Create an appointment scheduling agent"
+    description: "Build an agent that books, reschedules, and cancels appointments"
+    difficulty: "medium"
