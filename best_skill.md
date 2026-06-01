@@ -22,17 +22,11 @@ Topics define conversation flows. Each topic has:
 - **Conversation nodes**: The flow of messages, questions, and actions
 - **Variables**: Store user responses for later use
 
-Include specific examples of effective trigger phrases for common scenarios.
-
-For example, use phrases like 'I need help with my leave request' or 'What are the company policies on remote work?' to activate relevant topics.
-
 To create a topic:
 1. Go to Topics tab
 2. Click "New topic" > "From blank"
 3. Add trigger phrases
 4. Build the conversation flow using the visual editor
-
-Provide detailed guidance on constructing conversation flows, including tips for managing user responses and transitions.
 
 ### 4. Add Actions
 Actions let your agent perform tasks:
@@ -40,14 +34,10 @@ Actions let your agent perform tasks:
 - Query data from Dataverse
 - Call external APIs using connectors
 
-- Provide detailed instructions on how to configure Power Automate flows and connect external APIs effectively.
-
 ### 5. Test Your Agent
 - Use the "Test your agent" panel
 - Try different conversation paths
 - Verify variable values are captured correctly
-
-Establish metrics for evaluating the agent's performance, such as response time, user satisfaction ratings, and completion rates for conversation paths.
 
 ### 6. Publish
 - Click "Publish" to make your agent available

@@ -4,7 +4,8 @@
 llm:
   target_model: "gpt-4o-mini"
   optimizer_model: "gpt-4o-mini"
-  scorer_model: "gpt-4o-mini"
+  auth_mode: "openai_compatible"
+  endpoint: "https://api.openai.com/v1"
 
 optimizer:
   epochs: 2

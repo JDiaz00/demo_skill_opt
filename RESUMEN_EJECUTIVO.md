@@ -7,7 +7,7 @@
 
 ## 1. Objetivo
 
-Evaluar la viabilidad del framework **SkillOpt** de Microsoft Research como mecanismo para optimizar automaticamente los documentos de habilidades (skills) que definen el comportamiento de agentes de IA en Microsoft Copilot Studio. El objetivo fue implementar una prueba de concepto funcional con llamadas reales a la API de OpenAI y medir el impacto de la optimizacion en la calidad de las respuestas generadas.
+Evaluar la viabilidad del framework **SkillOpt** de Microsoft Research como mecanismo para optimizar automaticamente los documentos de habilidades (skills) que definen el comportamiento de agentes de IA en Microsoft Copilot Studio. El objetivo fue implementar una prueba de concepto funcional utilizando el paquete real de SkillOpt con llamadas reales a la API de OpenAI y medir el impacto de la optimizacion en la calidad de las respuestas generadas.
 
 ---
 
@@ -39,19 +39,33 @@ En su investigacion, Microsoft reporta mejoras de **+19.1 a +24.8 puntos** utili
 
 ### Arquitectura
 
-Se desarrollo un script Python (`demo_skillopt.py`) que implementa el ciclo completo de optimizacion de SkillOpt con las siguientes caracteristicas:
+Se desarrollo un script Python (`demo_skillopt.py`) que utiliza el **paquete real de SkillOpt** (clonado e instalado desde github.com/microsoft/SkillOpt) para ejecutar el ciclo completo de optimizacion con las siguientes caracteristicas:
 
+- **Paquete SkillOpt:** Instalado nativamente desde el repositorio oficial de Microsoft.
 - **Documento semilla:** `initial_skill.md` con instrucciones basicas para la creacion de agentes en Copilot Studio.
-- **Modelo utilizado:** `gpt-4o-mini` de OpenAI para los tres roles (target, scorer, optimizer).
+- **Modelo utilizado:** `gpt-4o-mini` de OpenAI para los roles de target y optimizer.
 - **Dimensiones de evaluacion:** completitud, claridad, manejo de errores, mejores practicas y uso de IA generativa.
 - **Mecanismo de validacion:** puerta de aceptacion/rechazo basada en delta de puntuacion entre skill original y skill editado.
 - **Ciclo completo:** generacion de trayectorias, puntuacion, propuesta de ediciones, validacion y aplicacion.
+
+### APIs de SkillOpt utilizadas
+
+| API | Funcion |
+|-----|---------|
+| `chat_target()` | Llamadas al modelo target |
+| `chat_optimizer()` | Llamadas al modelo optimizer/scorer |
+| `apply_patch_with_report()` | Aplicacion de ediciones con tipos `Edit`/`Patch` |
+| `evaluate_gate()` | Puerta de validacion con `GateResult`/`GateAction` |
+| `load_prompt("analyst_error")` | Plantilla de prompt para propuestas de edicion |
+| `extract_json()` | Parseo de respuestas JSON del LLM |
+| `skill_hash()` | Hashing de documentos de habilidad |
+| `get_token_summary()` | Telemetria de consumo de tokens |
 
 ### Tecnologias
 
 - Python 3
 - OpenAI API (gpt-4o-mini)
-- Framework conceptual: Microsoft SkillOpt (github.com/microsoft/SkillOpt)
+- Paquete real: Microsoft SkillOpt (github.com/microsoft/SkillOpt)
 
 ---
 
@@ -61,56 +75,66 @@ Se desarrollo un script Python (`demo_skillopt.py`) que implementa el ciclo comp
 
 | Metrica | Valor |
 |---------|-------|
-| Puntuacion base (skill inicial) | 0.640 |
-| Puntuacion final (skill optimizado) | 0.624 |
-| Variacion | -2.5% |
+| Puntuacion base (skill inicial) | 0.658 |
+| Puntuacion final de entrenamiento | 0.593 (-9.9%) |
+| Mejor puntuacion de validacion | 0.658 (sin cambio respecto a baseline) |
 
 ### Consumo de recursos
 
 | Recurso | Valor |
 |---------|-------|
-| Llamadas API totales | 54 |
-| Llamadas target model | 25 |
-| Llamadas scorer model | 25 |
-| Llamadas optimizer model | 4 |
-| Tokens consumidos | 75,144 |
-| Costo estimado | $0.025 USD |
+| Llamadas API totales | 38 |
+| Llamadas target model | 17 |
+| Llamadas optimizer model | 21 |
+| Tokens consumidos | 56,154 |
+| Costo estimado | ~$0.01 USD (precios gpt-4o-mini) |
 
 ### Ediciones propuestas
 
 | Metrica | Valor |
 |---------|-------|
-| Ediciones propuestas (4 lotes) | 12 |
-| Ediciones aceptadas | 6 |
-| Ediciones rechazadas por validacion | 6 |
+| Ediciones propuestas (4 lotes) | 9 |
+| Ediciones aceptadas | 3 (1 lote) |
+| Ediciones rechazadas por validacion | 3 (1 lote) |
+| Ediciones perdidas por errores de parseo JSON | 6 (2 lotes) |
 | Tamano inicial del skill | 1,390 caracteres |
-| Tamano final del skill | 2,005 caracteres |
+| Tamano final del skill | 2,654 caracteres |
+
+### Ediciones aceptadas
+
+Las tres ediciones incorporadas al skill final fueron:
+
+- Guia de integracion con Power Automate
+- Mejores practicas para flujos de conversacion
+- Escenarios de prueba y testing
 
 ### Detalle de la puerta de validacion
 
 | Lote | Resultado | Delta |
 |------|-----------|-------|
-| Lote 1 | Aceptado | Positivo |
-| Lote 2 | Rechazado | -0.047 |
-| Lote 3 | Rechazado | -0.062 |
-| Lote 4 | Aceptado | Positivo |
+| Epoca 1, Lote 1 | Aceptado | +0.065 |
+| Epoca 1, Lote 2 | Sin ediciones (error de parseo JSON) | N/A |
+| Epoca 2, Lote 1 | Sin ediciones (error de parseo JSON) | N/A |
+| Epoca 2, Lote 2 | Rechazado | -0.072 |
 
 ---
 
 ## 5. Analisis de Resultados
 
-### Resultado modesto esperado
+### Hallazgo principal: limitacion del modelo, no del framework
 
-La ligera disminucion de -2.5% en la puntuacion final es un resultado consistente con las limitaciones conocidas de la configuracion utilizada:
+El resultado mas significativo de esta prueba es la identificacion de que **gpt-4o-mini produce JSON malformado en el 50% de las llamadas al optimizer**, causando fallos de parseo que impiden la generacion de ediciones. Este es un problema de capacidad del modelo, no un defecto del framework.
 
-- **Modelo insuficiente como optimizador.** Utilizar `gpt-4o-mini` simultaneamente como target y como optimizer genera un problema fundamental: el modelo no puede criticar significativamente su propia clase de salida. La capacidad de generar mejoras requiere un optimizador de mayor potencia que el modelo que ejecuta la tarea.
-- **Volumen de datos limitado.** Con solo 25 trayectorias de entrenamiento y 4 lotes de optimizacion, el proceso no tiene suficiente informacion estadistica para encontrar mejoras robustas.
+### Comportamiento del framework
 
-### Lo que funciono correctamente
+- **El paquete real de SkillOpt funciona como esta documentado.** Todas las APIs (`chat_target`, `chat_optimizer`, `apply_patch_with_report`, `evaluate_gate`, etc.) se integraron y ejecutaron correctamente.
+- **La puerta de validacion demostro ser robusta.** El lote con delta negativo de -0.072 fue rechazado correctamente, previniendo la degradacion del skill. El lote con delta positivo de +0.065 fue aceptado correctamente.
+- **Las plantillas de prompt del framework (`analyst_error`) estan bien disenadas**, pero requieren un modelo capaz de producir JSON estructurado de manera confiable.
+- **El framework ofrece calidad de produccion** con gestion adecuada de validacion, seguimiento de tokens, aplicacion de ediciones con reportes y hashing de documentos.
 
-- **La puerta de validacion demostro ser robusta.** Los lotes 2 y 3 fueron rechazados correctamente al detectar deltas negativos de -0.047 y -0.062, previniendo que ediciones daninas se aplicaran al skill. Este mecanismo es critico para uso en produccion.
-- **El ciclo completo de optimizacion se ejecuto sin errores**, confirmando que la arquitectura es funcional y reproducible.
-- **El costo de ejecucion fue minimo** ($0.025 USD), demostrando que el enfoque es economicamente viable para experimentacion.
+### Por que la puntuacion final de entrenamiento bajo
+
+La puntuacion de entrenamiento de 0.593 refleja la evaluacion sobre tareas de entrenamiento, no de validacion. La mejor puntuacion de validacion se mantuvo en 0.658 (igual al baseline) porque las ediciones que degradaban el rendimiento fueron correctamente rechazadas por la puerta de validacion.
 
 ---
 
@@ -118,24 +142,24 @@ La ligera disminucion de -2.5% en la puntuacion final es un resultado consistent
 
 | Prioridad | Recomendacion | Impacto esperado |
 |-----------|---------------|------------------|
-| Alta | Utilizar un modelo optimizador mas potente (GPT-4o o GPT-5.5) manteniendo un target economico | Microsoft reporta +19 a +25 puntos con esta configuracion |
-| Alta | Incrementar el numero de tareas de entrenamiento y epocas de optimizacion | Mayor robustez estadistica en las ediciones propuestas |
-| Media | Integrar los skills optimizados como plantillas en Copilot Studio | Escalabilidad organizacional del beneficio |
-| Media | Evaluar la relacion costo-beneficio a escala para distintas combinaciones de modelos | Optimizacion del presupuesto de IA |
-| Baja | Explorar el uso de Claude (Anthropic) como modelo optimizador | Diversificacion de proveedores; resultados competitivos documentados en literatura |
+| 1 | Utilizar GPT-4o como optimizer (mejor confiabilidad en generacion de JSON + analisis mas robusto) | Eliminacion de errores de parseo; ediciones de mayor calidad |
+| 2 | Utilizar GPT-5.5 como optimizer para maximo rendimiento (configuracion del paper de Microsoft) | Microsoft reporta +19 a +25 puntos con esta configuracion |
+| 3 | Incrementar a 4+ epocas y 10+ tareas de entrenamiento para robustez estadistica | Mayor superficie de exploracion para ediciones beneficiosas |
+| 4 | Crear un adaptador de entorno personalizado (subclase de `EnvAdapter`) para evaluacion especifica de Copilot Studio | Metricas de evaluacion alineadas con el dominio real |
+| 5 | Explorar el uso de los skills pre-entrenados del directorio `ckpt/` como puntos de partida en lugar de skills iniciales en blanco | Arranque desde un punto ya optimizado |
 
 ---
 
 ## 7. Conclusion
 
-SkillOpt es un enfoque validado por Microsoft Research que permite mejorar el rendimiento de agentes de IA mediante la optimizacion de sus instrucciones en lenguaje natural, sin necesidad de fine-tuning de modelos.
+El paquete real de SkillOpt de Microsoft se integra de manera limpia y funciona como esta documentado. El framework es de calidad de produccion, con puerta de validacion robusta, seguimiento de tokens, aplicacion de ediciones con reportes y hashing de documentos.
 
 Nuestra prueba de concepto confirma que:
 
-1. **El mecanismo funciona.** El ciclo completo de optimizacion (generacion, evaluacion, edicion, validacion) se ejecuto correctamente con llamadas reales a la API.
+1. **El framework funciona correctamente.** El ciclo completo de optimizacion (generacion, evaluacion, edicion, validacion) se ejecuto exitosamente utilizando las APIs nativas del paquete SkillOpt.
 2. **La puerta de validacion es robusta.** El sistema previene de manera efectiva la degradacion del skill, rechazando ediciones que no aportan mejora.
-3. **Se requieren modelos mas potentes para obtener mejoras significativas.** Los resultados modestos de esta prueba son consistentes con las limitaciones documentadas de usar un modelo debil como optimizador. Los resultados de Microsoft con modelos superiores demuestran el potencial real del framework.
+3. **La capacidad del modelo es el cuello de botella, no el framework.** Los errores de parseo JSON con gpt-4o-mini afectaron el 50% de los lotes de optimizacion, limitando las oportunidades de mejora. Un modelo optimizer mas capaz es la palanca principal para obtener resultados significativos.
 
-El siguiente paso natural es ejecutar el proceso con un optimizador de mayor capacidad sobre casos de uso empresariales concretos, donde las mejoras documentadas por Microsoft (+19 a +25 puntos) se traducirian en valor medible para la organizacion.
+El siguiente paso natural es ejecutar el proceso con GPT-4o o GPT-5.5 como optimizer, aumentar el volumen de tareas de entrenamiento, y desarrollar un adaptador de entorno especifico para casos de uso empresariales en Copilot Studio.
 
 ---

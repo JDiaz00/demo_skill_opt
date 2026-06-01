@@ -1,6 +1,6 @@
 # SkillOpt Demo: Optimizing a Copilot Studio Skill
 
-This project demonstrates how Microsoft's **SkillOpt** framework works by running its optimization loop with **real OpenAI API calls** on a skill document about creating agents in Microsoft Copilot Studio.
+This project demonstrates Microsoft's **SkillOpt** framework by running its optimization loop using the **real SkillOpt package** (cloned and installed from [github.com/microsoft/SkillOpt](https://github.com/microsoft/SkillOpt)) with OpenAI-compatible backends on a skill document about creating agents in Microsoft Copilot Studio.
 
 ## What is SkillOpt?
 
@@ -8,13 +8,26 @@ SkillOpt (from Microsoft Research) treats natural-language skill documents as **
 
 ## Architecture: 3 LLM Roles
 
-| Role | Purpose |
-|------|---------|
-| **Target Model** | Follows the skill document to produce an agent creation plan |
-| **Scorer Model** | Evaluates the plan against scoring dimensions (completeness, clarity, etc.) |
-| **Optimizer Model** | Analyzes scored trajectories and proposes bounded text edits to the skill |
+| Role | SkillOpt API | Purpose |
+|------|-------------|---------|
+| **Target Model** | `chat_target()` | Follows the skill document to produce an agent creation plan |
+| **Scorer Model** | `chat_optimizer()` | Evaluates trajectories and scores them on multiple dimensions |
+| **Optimizer Model** | `chat_optimizer()` | Analyzes scored trajectories and proposes bounded edits using `analyst_error` prompt template |
 
-All roles use `gpt-4o-mini` by default (configurable in `config.yaml`).
+Both scorer and optimizer share the `chat_optimizer()` API but serve distinct roles in the loop. All roles use `gpt-4o-mini` by default via OpenAI-compatible mode (configurable in `config.yaml`).
+
+## SkillOpt APIs Used
+
+| API | Purpose |
+|-----|---------|
+| `configure_azure_openai()` | Backend setup with `auth_mode="openai_compatible"` |
+| `chat_target()` / `chat_optimizer()` | LLM calls for target and optimizer/scorer roles |
+| `apply_patch_with_report()` | Apply edits using SkillOpt's `Edit`/`Patch` types |
+| `evaluate_gate()` | Validation gating with `GateResult`/`GateAction` |
+| `load_prompt("analyst_error")` | Optimizer's edit proposal prompt template |
+| `extract_json()` | Parse structured JSON from LLM responses |
+| `skill_hash()` | Document hashing for change tracking |
+| `get_token_summary()` | Token usage telemetry |
 
 ## The Optimization Loop
 
@@ -30,18 +43,28 @@ Key insight: the "textual learning rate" limits how many edits per step, prevent
 | File | Purpose |
 |------|---------|
 | `initial_skill.md` | Seed skill document (the "initial weights") |
-| `demo_skillopt.py` | Main script running the full optimization loop via OpenAI API |
+| `demo_skillopt.py` | Main script running the full optimization loop using the real SkillOpt package |
+| `SkillOpt/` | The real SkillOpt package (cloned from Microsoft's repo, installed locally) |
 | `config.yaml` | Hyperparameters, LLM models, scoring dimensions, and tasks |
 | `best_skill.md` | Generated output -- the optimized skill after training |
 
 ## Setup
 
 ```bash
-# Install dependencies
-pip install openai pyyaml
+# Clone the real SkillOpt package from Microsoft
+git clone https://github.com/microsoft/SkillOpt.git
+
+# Install SkillOpt
+pip install -e ./SkillOpt
+
+# Install other dependencies
+pip install pyyaml openai
 
 # Set your OpenAI API key
-export OPENAI_API_KEY='sk-...'
+export OPENAI_API_KEY="sk-..."
+
+# Run the demo
+python demo_skillopt.py
 ```
 
 ## Running
@@ -76,4 +99,9 @@ The demo runs 2 epochs of optimization, showing:
 
 ## Cost
 
-With `gpt-4o-mini` and the default config (2 epochs, 3 training tasks, 2 validation tasks), a full run typically costs under $0.05.
+With `gpt-4o-mini` and the default config (2 epochs, 3 training tasks, 2 validation tasks), a full run costs approximately $0.01 USD.
+
+## Links
+
+- [SkillOpt Repository (Microsoft)](https://github.com/microsoft/SkillOpt)
+- [SkillOpt Paper (Microsoft Research)](https://www.microsoft.com/en-us/research/publication/skillopt/)
